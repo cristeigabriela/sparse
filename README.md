@@ -100,9 +100,9 @@ The generated JSON for `CreateFileW` looks like this:
           "FILE_FLAG_BACKUP_SEMANTICS": 33554432,
           "FILE_FLAG_DELETE_ON_CLOSE": 67108864,
           "FILE_FLAG_NO_BUFFERING": 536870912,
-
-
-
+          "FILE_FLAG_OPEN_NO_RECALL": 1048576,
+          "FILE_FLAG_OPEN_REPARSE_POINT": 2097152,
+          "FILE_FLAG_OVERLAPPED": 1073741824,
           "FILE_FLAG_POSIX_SEMANTICS": 16777216,
           "FILE_FLAG_RANDOM_ACCESS": 268435456,
           "FILE_FLAG_SESSION_AWARE": 8388608,
@@ -145,7 +145,7 @@ options:
   -o, --output OUTPUT   Output JSON file path
   --chunk-size CHUNK_SIZE
                         Files per worker chunk
-  --workers WORKERS     Number of parallel workers
+  --workers WORKERS     Number of parallel workers, or "max" to use _MAX_WINDOWS_WORKERS
   --silent              Suppress all output
 ```
 
@@ -154,6 +154,7 @@ Example invocation:
 ```python.exe sparse.py -o output.json .\sdk-api\sdk-api-src\content\```
 
 ![Expected output.](./media/output.png)
+> ~8 seconds to finish **43,337 entries** on: `Intel(R) Core(TM) i9-14900HX`, 16c/32t, using 32 workers and chunk-size 64 (default settings).
 
 </details>
 
@@ -175,6 +176,29 @@ The files have a general structure:
     - inside, these usually contain a HTML table, in the case of parameters which have a set of defined common values exposed on their documentation page.
 
 Our parser works with the aforementioned facts to extract information. 
+
+## Precedent
+
+A long, long time ago, the person behind Hexacorn published ["Hunting for Windows API prototypes and descriptions…" (Posted on 2023-10-25)](https://www.hexacorn.com/blog/2023/10/25/hunting-for-windows-api-prototypes-and-descriptions/), in which article they discuss existing projects that parse WinAPI metadata.
+
+The following projects discussed are:
+- [msdocsviewer](https://github.com/alexander-hanel/msdocsviewer) by Alexander Hanel
+- [Mandiant's IDA MSDN annotations](https://cloud.google.com/blog/topics/threat-intelligence/msdn-annotations-plugin/)
+- etc.
+
+They also discuss the history of how Microsoft distributed the documentation that is today available on MSDN in the past (HLP files, CHM files most recently, etc.)
+
+Those are particularly helpful to avoid web requests to Microsoft's MSDN, and the (even more) unreliable process of parsing the HTML generated from the Markdown they are based on.
+
+Today however, the golden standard is `sdk-api` (and kernel/virt/etc. friends, respectively) as was first most aptly demonstrated by msdocsviewer in our community (but also by Microsoft in [win32metadata](https://github.com/microsoft/win32metadata/blob/223f4b9723d8fb7c83c286b6b4ad75dff18985c4/scripts/CreateApiInfoCsv.ps1#L3) (the link points directly to one of their `sdk-api` parser.)
+
+Unfortunately, none of the projects above also seem to generate lengthy, helpful metadata for all the details of each and every method, especially not in a parsable way.
+
+This is why, I believe, the person behind Hexacorn went on to write their own parser (which, in it's structure, is very similar to sparse.)
+
+Matter of fact, I'm actually fairly sure that they use the exact same expectations to extract data that we do, as we seem to have the same parsing limitations for common constant values.
+
+So, in some ways, this is just an open-source way to reproduce the same outputs without needing to write your own parser for their data (like I have in the past!)
 
 ## License
 

@@ -1,4 +1,5 @@
 import argparse
+import concurrent.futures
 import os
 import signal
 import sys
@@ -63,6 +64,12 @@ def print_progress(done, total, entries, elapsed, failed=0):
 
 
 def main():
+    # NOTE(gabriela): so we can ctrl+c safely at any time, killing all 
+    # child processes.
+    signal.signal(signal.SIGINT, _sigint_handler)
+
+    # ───────────────────────────────── Arguments ──────────────────────────────── #
+
     parser = argparse.ArgumentParser(
         description="Parse SDK-API Native Function .md files to JSON"
     )
@@ -72,14 +79,31 @@ def main():
     parser.add_argument(
         "-o", "--output", default="output.json", help="Output JSON file path"
     )
+    # NOTE(gabriela): From testing, it seems like 32/64 is around the best
+    # split of data in chunks relative to performance.
     parser.add_argument(
-        "--chunk-size", type=int, default=500, help="Files per worker chunk"
+        "--chunk-size", type=int, default=64, help="Files per worker chunk"
     )
+    # NOTE(gabriela): 32 seems to be the best as it doesn't create too many
+    # processes, meaning there isn't a long delay in the start of the app,
+    # and it scales with our default chunk size really nicely.
     parser.add_argument(
-        "--workers", type=int, default=4, help="Number of parallel workers"
+        "--workers",
+        default="32",
+        help='Number of parallel workers, or "max" to use _MAX_WINDOWS_WORKERS',
     )
     parser.add_argument("--silent", action="store_true", help="Suppress all output")
+
+    # ──────────────────────────────────────────────────────────────────────────── #
+
     args = parser.parse_args()
+
+    # NOTE(gabriela): offer a way to use max workers count
+    if args.workers == "max":
+        args.workers = concurrent.futures.process._MAX_WINDOWS_WORKERS
+    else:
+        args.workers = int(args.workers)
+
 
     log = (lambda *a, **kw: None) if args.silent else lambda *a, **kw: print(*a, **kw)
 
@@ -105,8 +129,6 @@ def main():
     total_entries = 0
     failed = 0
     t0 = time.time()
-
-    signal.signal(signal.SIGINT, _sigint_handler)
 
     global _executor
     with ProcessPoolExecutor(max_workers=args.workers) as executor:

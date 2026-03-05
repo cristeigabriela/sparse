@@ -160,7 +160,10 @@ Example invocation:
 
 ## What
 
-![A diagram illustrating the process described below.](./media/diagram.png)
+<p align="center">
+  <img src="./media/diagram.png#gh-light-mode-only" alt="A diagram illustrating the process described below." width="75%">
+  <img src="./media/diagram-dark-mode.png#gh-dark-mode-only" alt="A diagram illustrating the process described below." width="75%">
+</p>
 
 The way [sdk-api](https://github.com/MicrosoftDocs/sdk-api) is structured, the relvant markdown files go in their `sdk-api-src/content` folder, which then splits everything up in more folders.
 

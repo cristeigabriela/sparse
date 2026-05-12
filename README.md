@@ -4,7 +4,7 @@
 
 Turn MSDN's Windows SDK API **and Windows Driver DDI** docs into a `.json` file, fast.
 
-Now with `--mode driver` for [windows-driver-docs-ddi](https://github.com/MicrosoftDocs/windows-driver-docs-ddi): IRQL constraints, KMDF/UMDF version tags, `target-type`, `tech.root`, the works.
+Now with `--mode driver` for [windows-driver-docs-ddi](https://github.com/MicrosoftDocs/windows-driver-docs-ddi): IRQL constraints, KMDF/UMDF version tags, `target-type`, `tech.root`, etc.
 
 ---
 
@@ -29,7 +29,7 @@ uv run python sparse.py --mode driver -o driver-docs.json
 
 ## Pre-built JSONs
 
-The latest builds of both files are attached to the rolling [`latest`](https://github.com/cristeigabriela/sparse/releases/tag/latest) release. They get rebuilt on every push to `master`.
+The latest builds of both files are attached to the rolling [`latest`](https://github.com/cristeigabriela/sparse/releases/tag/latest) release. They get rebuilt on every push to `main` (skip the release by including `norelease` in the commit message, e.g. `docs(norelease): tweak README`).
 
 ## CLI
 
@@ -77,6 +77,8 @@ uv run python sparse.py --mode driver -o driver-docs.json /path/to/windows-drive
 
 Real output from the parser, side-by-side. `--mode driver` adds the extra fields shown on the right (`include_header`, `target_type`, `kmdf_ver`, `umdf_ver`, `tech_root`, `irql`, `irql_raw`); the base shape is shared.
 
+> Long string values are trimmed inline (`… ` marker) so the table fits without a horizontal scrollbar. See [`example/output.json`](./example/output.json) and [`example/output-driver.json`](./example/output-driver.json) for the full verbatim output.
+
 <table>
 <tr>
 <th><code>--mode sdk</code> + <code>CreateFileW</code></th>
@@ -96,7 +98,7 @@ Real output from the parser, side-by-side. `--mode driver` adds the extra fields
     "metadata": {
       "UID": "NF:fileapi.CreateFileW",
       "title": "CreateFileW function (fileapi.h)",
-      "description": "Creates or opens a file or I/O device. The most commonly used I/O devices are as follows:\\_file, file stream, directory, physical disk, volume, console buffer, tape drive, communications resource, mailslot, and pipe. (Unicode)",
+      "description": "Creates or opens a file or I/O device. … (Unicode)",
       "api_type": [
         "DllExport"
       ],

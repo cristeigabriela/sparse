@@ -2,7 +2,7 @@ name: build-and-release
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -15,6 +15,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Skip the release when the triggering commit message contains 'norelease'
+    # (e.g. "fix(norelease): typo in README"). Manual workflow_dispatch always
+    # runs regardless.
+    if: ${{ github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'norelease') }}
     steps:
       - name: Checkout (with submodules)
         uses: actions/checkout@v4

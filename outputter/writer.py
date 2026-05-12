@@ -1,4 +1,4 @@
-import json
+import orjson
 
 
 def merge_results(chunk_results):
@@ -10,7 +10,8 @@ def merge_results(chunk_results):
     return merged
 
 
-def write_json(data, output_path, indent=2):
-    """Serialize data to JSON file."""
-    with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=indent, ensure_ascii=False)
+def write_json(data, output_path):
+    """Serialize data to a pretty-printed UTF-8 JSON file."""
+    payload = orjson.dumps(data, option=orjson.OPT_INDENT_2)
+    with open(output_path, "wb") as f:
+        f.write(payload)

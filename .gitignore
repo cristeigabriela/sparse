@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+*.egg-info/
+
+# uv
+.uv-cache/
+
+# Build outputs (anchored to repo root so example/output*.json stays tracked)
+/output.json
+/sdk-api.json
+/driver-docs.json
+/dist/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local exploration scratch
+_*.txt
+_*.out
+.scratch/

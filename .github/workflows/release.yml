@@ -1,0 +1,62 @@
+name: build-and-release
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: uv sync --frozen
+
+      - name: Parse sdk-api
+        run: uv run python sparse.py -o sdk-api.json sdk-api/sdk-api-src/content/
+
+      - name: Parse windows-driver-docs-ddi
+        run: uv run python sparse.py --mode driver -o driver-docs.json windows-driver-docs-ddi/wdk-ddi-src/content/
+
+      - name: Report sizes
+        run: |
+          ls -lh sdk-api.json driver-docs.json
+          echo "sdk-api entries:    $(jq 'length' sdk-api.json)"
+          echo "driver-docs entries: $(jq 'length' driver-docs.json)"
+
+      - name: Publish rolling "latest" release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: latest
+          body: |
+            Auto-built from `${{ github.sha }}` on `${{ github.ref_name }}`.
+
+            - `sdk-api.json` — parsed from [MicrosoftDocs/sdk-api](https://github.com/MicrosoftDocs/sdk-api)
+            - `driver-docs.json` — parsed from [cristeigabriela/windows-driver-docs-ddi](https://github.com/cristeigabriela/windows-driver-docs-ddi)@`integration/all-open-prs`
+
+            Submodule pointers at build time:
+            - sdk-api: see `.gitmodules` in repo at this commit
+            - windows-driver-docs-ddi: see `.gitmodules` in repo at this commit
+          make_latest: true
+          files: |
+            sdk-api.json
+            driver-docs.json

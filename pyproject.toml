@@ -1,0 +1,16 @@
+[project]
+name = "sparse"
+version = "0.2.0"
+description = "Turn MSDN's Windows SDK API and Windows Driver DDI docs into JSON — fast."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+dependencies = [
+    "pyyaml>=6.0",
+    "beautifulsoup4>=4.12",
+    "lxml>=5.0",
+    "orjson>=3.10",
+]
+
+[tool.uv]
+package = false

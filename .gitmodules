@@ -1,3 +1,7 @@
 [submodule "sdk-api"]
 	path = sdk-api
 	url = https://github.com/MicrosoftDocs/sdk-api.git
+[submodule "windows-driver-docs-ddi"]
+	path = windows-driver-docs-ddi
+	url = https://github.com/cristeigabriela/windows-driver-docs-ddi.git
+	branch = integration/all-open-prs

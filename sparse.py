@@ -13,6 +13,14 @@ from parser.md_file import parse_md_file
 BAR_WIDTH = 30
 _executor = None
 
+# Default input directories per --mode, anchored to the script location so
+# the defaults work even when sparse.py is invoked from a different cwd.
+_SCRIPT_DIR = Path(__file__).resolve().parent
+DEFAULT_INPUT_DIR = {
+    "sdk": _SCRIPT_DIR / "sdk-api" / "sdk-api-src" / "content",
+    "driver": _SCRIPT_DIR / "windows-driver-docs-ddi" / "wdk-ddi-src" / "content",
+}
+
 
 def _sigint_handler(signum, frame):
     procs = list(_executor._processes.values()) if _executor is not None else []
@@ -28,11 +36,11 @@ def _sigint_handler(signum, frame):
     os._exit(130)
 
 
-def process_chunk(file_paths):
+def process_chunk(file_paths, mode):
     """Process a chunk of md files. Returns dict keyed by function name."""
     results = {}
     for fp in file_paths:
-        parsed = parse_md_file(fp)
+        parsed = parse_md_file(fp, mode=mode)
         if parsed is None:
             continue
         func_name, data = parsed
@@ -71,10 +79,24 @@ def main():
     # ───────────────────────────────── Arguments ──────────────────────────────── #
 
     parser = argparse.ArgumentParser(
-        description="Parse SDK-API Native Function .md files to JSON"
+        description="Parse MSDN Native Function .md files to JSON (sdk-api or windows-driver-docs-ddi)"
     )
     parser.add_argument(
-        "input_dir", help="Root content directory to search for nf-*.md files"
+        "input_dir",
+        nargs="?",
+        default=None,
+        help=(
+            "Root content directory to search for nf-*.md files. "
+            "Defaults to the matching submodule for --mode "
+            "(sdk-api/sdk-api-src/content for --mode sdk, "
+            "windows-driver-docs-ddi/wdk-ddi-src/content for --mode driver)."
+        ),
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["sdk", "driver"],
+        default="sdk",
+        help="Frontmatter dialect: 'sdk' for sdk-api (default), 'driver' for windows-driver-docs-ddi",
     )
     parser.add_argument(
         "-o", "--output", default="output.json", help="Output JSON file path"
@@ -89,7 +111,7 @@ def main():
     # and it scales with our default chunk size really nicely.
     parser.add_argument(
         "--workers",
-        default="32",
+        default=32,
         help='Number of parallel workers, or "max" to use _MAX_WINDOWS_WORKERS',
     )
     parser.add_argument("--silent", action="store_true", help="Suppress all output")
@@ -107,9 +129,33 @@ def main():
 
     log = (lambda *a, **kw: None) if args.silent else lambda *a, **kw: print(*a, **kw)
 
+    if args.input_dir is None:
+        args.input_dir = str(DEFAULT_INPUT_DIR[args.mode])
+
     input_path = Path(args.input_dir)
     if not input_path.is_dir():
         print(f"Error: {args.input_dir} is not a directory", file=sys.stderr)
+        if str(DEFAULT_INPUT_DIR[args.mode]) == args.input_dir:
+            print(
+                "Hint: did you run `git submodule update --init`?",
+                file=sys.stderr,
+            )
+        sys.exit(1)
+
+    # Validate output path BEFORE doing any parsing — fail fast on bad dirs.
+    output_path = Path(args.output)
+    out_parent = output_path.parent if str(output_path.parent) else Path(".")
+    if not out_parent.exists():
+        print(
+            f"Error: output directory {out_parent} does not exist",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    if not out_parent.is_dir():
+        print(f"Error: {out_parent} is not a directory", file=sys.stderr)
+        sys.exit(1)
+    if output_path.exists() and output_path.is_dir():
+        print(f"Error: {output_path} is a directory, not a file", file=sys.stderr)
         sys.exit(1)
 
     # Glob all nf-*.md files
@@ -124,7 +170,12 @@ def main():
     chunks = list(chunk_list(all_files, args.chunk_size))
     log(f"  Processing with {args.workers} workers...\n")
 
-    chunk_results = []
+    # Slot-indexed so the merge order is deterministic regardless of
+    # which worker finishes first. Required: two source files can produce
+    # the same function name (A/W pairs, COM overloads); the last-merged
+    # one wins, so non-deterministic merge order produces different output
+    # across runs.
+    chunk_results = [None] * len(chunks)
     done = 0
     total_entries = 0
     failed = 0
@@ -134,12 +185,14 @@ def main():
     with ProcessPoolExecutor(max_workers=args.workers) as executor:
         _executor = executor
         futures = {
-            executor.submit(process_chunk, chunk): i for i, chunk in enumerate(chunks)
+            executor.submit(process_chunk, chunk, args.mode): i
+            for i, chunk in enumerate(chunks)
         }
         for future in as_completed(futures):
+            idx = futures[future]
             try:
                 result = future.result()
-                chunk_results.append(result)
+                chunk_results[idx] = result
                 total_entries += len(result)
             except Exception:
                 failed += 1

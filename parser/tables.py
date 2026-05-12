@@ -89,9 +89,14 @@ def extract_values_from_table(table):
 
 def extract_table_values(text_block):
     """Extract all constant values from HTML tables in a text block."""
+    # Fast-path: most -param blocks have no HTML table at all. Skip the
+    # parser setup cost entirely for those.
+    if "<table" not in text_block:
+        return {}
+
     all_values = {}
 
-    soup = BeautifulSoup(text_block, "html.parser")
+    soup = BeautifulSoup(text_block, "lxml")
     tables = soup.find_all("table")
 
     for table in tables:
